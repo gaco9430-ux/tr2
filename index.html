@@ -1,0 +1,1295 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>EPUB Reader</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Noto+Serif:ital,wght@0,400;0,600;1,400&family=Noto+Sans:wght@400;500;600&display=swap');
+
+  :root {
+    --bg:#1a1510;--bg2:#221e17;--bg3:#2d2720;--surface:#2a2419;
+    --border:#3d3428;--accent:#c9a96e;--accent2:#e8c98a;
+    --text:#e8e0d0;--text2:#b8a888;--text3:#7a6d5a;
+    --sidebar-w:300px;--header-h:52px;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;}
+  body{font-family:'Noto Sans',sans-serif;background:var(--bg);color:var(--text);height:100dvh;overflow:hidden;display:flex;flex-direction:column;}
+
+  /* HEADER */
+  .header{height:var(--header-h);background:var(--bg2);border-bottom:1px solid var(--border);display:flex;align-items:center;gap:10px;padding:0 14px;flex-shrink:0;z-index:100;}
+  .header-title{font-family:'Noto Serif',serif;font-size:15px;font-weight:600;color:var(--accent);flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .header-author{font-size:12px;color:var(--text3);white-space:nowrap;}
+  .btn-icon{width:36px;height:36px;border:1px solid var(--border);background:var(--bg3);color:var(--text2);border-radius:8px;cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0;transition:all .15s;-webkit-tap-highlight-color:transparent;}
+  .btn-icon:hover{background:var(--surface);color:var(--accent);border-color:var(--accent);}
+  .btn-icon.active{background:var(--accent);color:var(--bg);border-color:var(--accent);}
+
+  /* HOME SCREEN */
+  #home-screen{flex:1;overflow-y:auto;display:flex;flex-direction:column;}
+  .home-section-title{font-size:11px;color:var(--text3);text-transform:uppercase;letter-spacing:.08em;padding:18px 16px 6px;}
+  #home-lib-list{padding:0 10px 30px;}
+  #home-search-wrap{padding:0 14px 4px;position:relative;}
+  #home-search-wrap::before{content:'🔍';position:absolute;left:26px;top:50%;transform:translateY(-50%);font-size:13px;pointer-events:none;}
+  #home-search{width:100%;padding:9px 12px 9px 36px;background:var(--bg3);border:1px solid var(--border);border-radius:10px;color:var(--text);font-size:14px;font-family:'Noto Sans',sans-serif;outline:none;transition:border-color .15s;}
+  #home-search:focus{border-color:var(--accent);}
+  #home-search::placeholder{color:var(--text3);}
+
+  /* GENRE TABS */
+  #genre-tabs{display:flex;gap:6px;padding:8px 14px 12px;flex-shrink:0;}
+  .genre-tab{padding:6px 14px;border-radius:20px;font-size:13px;border:1px solid var(--border);background:var(--bg3);color:var(--text2);cursor:pointer;transition:all .15s;white-space:nowrap;font-family:'Noto Sans',sans-serif;}
+  .genre-tab:hover{border-color:var(--accent);color:var(--accent);}
+  .genre-tab.active{background:var(--accent);border-color:var(--accent);color:var(--bg);font-weight:600;}
+
+  /* GENRE SELECTOR in meta modal */
+  .genre-selector{display:flex;gap:8px;margin-top:2px;}
+  .genre-opt{flex:1;padding:9px 8px;border-radius:9px;border:1px solid var(--border);background:var(--bg3);color:var(--text2);cursor:pointer;font-size:13px;text-align:center;transition:all .15s;font-family:'Noto Sans',sans-serif;}
+  .genre-opt:hover{border-color:var(--accent);color:var(--accent);}
+  .genre-opt.selected{background:rgba(201,169,110,.18);border-color:var(--accent);color:var(--accent2);font-weight:600;}
+  .book-genre-badge{font-size:10px;padding:1px 6px;border-radius:3px;font-weight:600;display:inline-block;margin-left:4px;vertical-align:middle;}
+  .book-genre-badge.tien-hiep{background:rgba(100,180,255,.15);color:#7ec8ff;border:1px solid rgba(100,180,255,.3);}
+  .book-genre-badge.ngon-tinh{background:rgba(255,140,180,.15);color:#ffaad0;border:1px solid rgba(255,140,180,.3);}
+  .lib-empty{text-align:center;padding:40px 20px;color:var(--text3);font-size:14px;line-height:1.7;}
+  .lib-empty .lib-empty-icon{font-size:40px;margin-bottom:12px;opacity:.5;}
+
+  /* BOOK CARD */
+  .book-card{display:flex;gap:12px;padding:10px;border-radius:10px;cursor:pointer;border:1px solid transparent;transition:all .12s;margin-bottom:6px;align-items:flex-start;position:relative;}
+  .book-card:hover{background:var(--bg3);border-color:var(--border);}
+  .book-card.active-book{background:rgba(201,169,110,.09);border-color:rgba(201,169,110,.3);}
+  .book-cover{width:54px;height:74px;border-radius:6px;object-fit:cover;flex-shrink:0;background:var(--bg3);border:1px solid var(--border);}
+  .book-cover-placeholder{width:54px;height:74px;border-radius:6px;flex-shrink:0;background:var(--bg3);border:1px solid var(--border);display:flex;align-items:center;justify-content:center;font-size:22px;color:var(--text3);}
+  .book-info{flex:1;min-width:0;padding-top:2px;}
+  .book-title{font-family:'Noto Serif',serif;font-size:14px;font-weight:600;color:var(--text);line-height:1.35;margin-bottom:3px;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;}
+  .book-author{font-size:12px;color:var(--text3);margin-bottom:5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .book-progress{font-size:11px;color:var(--accent);background:rgba(201,169,110,.1);border:1px solid rgba(201,169,110,.2);border-radius:4px;padding:2px 6px;display:inline-block;}
+  .book-actions{display:flex;gap:4px;position:absolute;top:8px;right:8px;opacity:0;transition:opacity .12s;}
+  .book-card:hover .book-actions{opacity:1;}
+  .book-act-btn{width:26px;height:26px;border-radius:5px;border:1px solid var(--border);background:var(--bg2);color:var(--text3);cursor:pointer;font-size:13px;display:flex;align-items:center;justify-content:center;transition:all .12s;}
+  .book-act-btn:hover{border-color:var(--accent);color:var(--accent);background:var(--bg3);}
+  .book-act-btn.del:hover{border-color:#e07070;color:#e07070;}
+
+  /* READER LAYOUT */
+  #reader-layout{display:none;flex:1;overflow:hidden;position:relative;}
+  #sidebar{position:absolute;top:0;left:0;bottom:0;width:var(--sidebar-w);background:var(--bg2);border-right:1px solid var(--border);display:flex;flex-direction:column;transition:transform .25s ease;z-index:50;}
+  #sidebar.hidden{transform:translateX(-100%);}
+  .sidebar-header{padding:14px 14px 10px;border-bottom:1px solid var(--border);flex-shrink:0;}
+  .sidebar-book-title{font-family:'Noto Serif',serif;font-size:14px;font-weight:600;color:var(--accent);margin-bottom:3px;line-height:1.3;}
+  .sidebar-book-author{font-size:12px;color:var(--text3);}
+  .sidebar-search{margin:10px 10px 0;padding:7px 10px;background:var(--bg3);border:1px solid var(--border);border-radius:8px;color:var(--text);font-size:13px;width:calc(100% - 20px);outline:none;font-family:'Noto Sans',sans-serif;}
+  .sidebar-search:focus{border-color:var(--accent);}
+  .sidebar-search::placeholder{color:var(--text3);}
+  .sidebar-count{padding:6px 14px 4px;font-size:11px;color:var(--text3);flex-shrink:0;}
+  #missing-chapters{display:none;margin:4px 10px 0;padding:6px 10px;background:rgba(220,100,60,.1);border:1px solid rgba(220,100,60,.3);border-radius:7px;font-size:11px;color:#e8956a;line-height:1.5;flex-shrink:0;}
+  #missing-chapters .miss-label{font-weight:600;margin-right:3px;}
+  #toc-list{flex:1;overflow-y:auto;padding:4px 6px 6px;}
+  #toc-list::-webkit-scrollbar{width:4px;}
+  #toc-list::-webkit-scrollbar-thumb{background:var(--border);border-radius:4px;}
+  .sidebar-add-btn{margin:0 8px 10px;padding:8px 12px;background:var(--bg3);border:1px dashed var(--border);border-radius:8px;color:var(--text3);font-size:13px;cursor:pointer;display:flex;align-items:center;gap:6px;transition:all .12s;font-family:'Noto Sans',sans-serif;flex-shrink:0;}
+  .sidebar-add-btn:hover{border-color:var(--accent);color:var(--accent);}
+  .toc-item-wrap{display:flex;align-items:center;gap:2px;}
+  .toc-item{flex:1;min-width:0;padding:9px 10px;border-radius:7px;cursor:pointer;font-size:13px;color:var(--text2);transition:all .12s;line-height:1.35;-webkit-tap-highlight-color:transparent;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .toc-item:hover{background:var(--bg3);color:var(--text);}
+  .toc-item.active{background:linear-gradient(135deg,rgba(201,169,110,.18),rgba(201,169,110,.08));color:var(--accent);border-left:2px solid var(--accent);padding-left:8px;}
+  .toc-edit-btn{width:26px;height:26px;background:transparent;border:none;color:var(--text3);cursor:pointer;font-size:12px;border-radius:5px;display:flex;align-items:center;justify-content:center;opacity:0;flex-shrink:0;transition:all .12s;}
+  .toc-item-wrap:hover .toc-edit-btn{opacity:1;color:var(--accent);}
+  .toc-del-btn{width:26px;height:26px;background:transparent;border:none;color:var(--text3);cursor:pointer;font-size:12px;border-radius:5px;display:flex;align-items:center;justify-content:center;opacity:0;flex-shrink:0;transition:all .12s;}
+  .toc-item-wrap:hover .toc-del-btn{opacity:1;}
+  .toc-del-btn:hover{color:#e07070;background:rgba(180,60,60,.12);}
+  .toc-merge-btn{width:26px;height:26px;background:transparent;border:none;color:var(--accent);cursor:pointer;font-size:16px;font-weight:bold;line-height:1;border-radius:5px;display:flex;align-items:center;justify-content:center;opacity:0;flex-shrink:0;transition:all .12s;}
+  .toc-item-wrap:hover .toc-merge-btn{opacity:1;}
+  .toc-merge-btn:hover{background:rgba(201,169,110,.18);color:var(--accent2);}
+  .merge-checkbox{width:18px;height:18px;accent-color:var(--accent);cursor:pointer;flex-shrink:0;display:none;margin-right:2px;}
+  .merge-order-badge{display:none;min-width:18px;height:18px;padding:0 3px;background:var(--accent);color:var(--bg);font-size:10px;font-weight:bold;border-radius:9px;align-items:center;justify-content:center;flex-shrink:0;margin-right:2px;}
+  .toc-item-wrap.merge-mode .toc-merge-btn,.toc-item-wrap.merge-mode .toc-edit-btn,.toc-item-wrap.merge-mode .toc-del-btn{display:none!important;}
+  .toc-item-wrap.merge-mode .merge-checkbox{display:inline-block;}
+  .toc-item-wrap.merge-source .toc-item{color:var(--accent2);font-weight:600;}
+  .toc-item-wrap.merge-source .merge-checkbox{accent-color:var(--accent2);}
+  .toc-item-wrap.merge-selected .toc-item{color:var(--accent);}
+  .toc-item-wrap.merge-selected{background:rgba(201,169,110,.07);border-radius:6px;}
+  .toc-item-wrap.merge-selected .merge-order-badge{display:flex;}
+  #merge-bar{display:none;padding:10px 12px;background:var(--bg3);border-top:2px solid var(--accent);gap:8px;flex-direction:column;flex-shrink:0;}
+  #merge-bar.visible{display:flex;}
+  #merge-bar .merge-info{color:var(--accent2);font-size:13px;font-weight:600;line-height:1.4;}
+  #merge-bar .merge-hint{color:var(--text3);font-size:11px;line-height:1.5;}
+  #merge-bar .merge-actions{display:flex;gap:8px;}
+  #merge-bar .merge-actions button{flex:1;padding:8px;border-radius:8px;border:none;cursor:pointer;font-size:13px;font-weight:bold;font-family:'Noto Sans',sans-serif;}
+  #btn-do-merge{background:var(--accent);color:var(--bg);}
+  #btn-cancel-merge{background:var(--bg2);color:var(--text2);border:1px solid var(--border)!important;}
+
+  #main{position:absolute;top:0;right:0;bottom:0;left:var(--sidebar-w);transition:left .25s ease;display:flex;flex-direction:column;overflow:hidden;}
+  #main.full{left:0;}
+  #content-area{flex:1;overflow-y:auto;padding:30px 24px 130px;scroll-behavior:smooth;}
+  #content-area::-webkit-scrollbar{width:5px;}
+  #content-area::-webkit-scrollbar-thumb{background:var(--border);border-radius:4px;}
+  .content-inner{max-width:720px;margin:0 auto;width:100%;}
+  .chapter-title{font-family:'Noto Serif',serif;font-size:22px;font-weight:600;color:var(--accent);margin-bottom:24px;padding-bottom:16px;border-bottom:1px solid var(--border);line-height:1.4;word-break:break-word;cursor:pointer;display:flex;align-items:flex-start;gap:10px;justify-content:space-between;}
+  .chapter-title-text{flex:1;}
+  .chapter-title-edit{font-size:14px;color:var(--accent);opacity:.5;flex-shrink:0;margin-top:4px;transition:opacity .12s;}
+  .chapter-title:hover .chapter-title-edit{opacity:1;}
+  .chapter-content{font-family:'Noto Serif',serif;font-size:17px;line-height:1.9;color:var(--text);word-break:break-word;overflow-wrap:break-word;}
+  .chapter-content p{margin-bottom:14px;text-align:justify;word-break:break-word;overflow-wrap:break-word;}
+  .chapter-content p:empty{display:none;}
+  .chapter-content h1,.chapter-content h2,.chapter-content h3,.chapter-content h4{font-family:'Noto Serif',serif;color:var(--accent2);margin:20px 0 10px;line-height:1.4;}
+  .chapter-content img{max-width:100%;height:auto;border-radius:6px;display:block;margin:10px auto;}
+  .intro-container{display:flex;flex-direction:column;align-items:center;gap:20px;padding:10px 0;}
+  .intro-cover{max-width:260px;width:100%;border-radius:8px;box-shadow:0 8px 40px rgba(0,0,0,.5);}
+  .intro-title{font-family:'Noto Serif',serif;font-size:28px;font-weight:600;color:var(--accent);text-align:center;}
+  .intro-author{font-size:15px;color:var(--text2);text-align:center;}
+  .intro-info{width:100%;max-width:500px;text-align:center;}
+  .tag{display:inline-block;padding:3px 10px;background:rgba(201,169,110,.15);border:1px solid rgba(201,169,110,.3);border-radius:20px;font-size:12px;color:var(--accent);margin:3px;}
+  .nav-arrows{display:flex;justify-content:space-between;align-items:center;padding:16px 0 8px;margin-top:20px;border-top:1px solid var(--border);}
+  .nav-btn{padding:8px 18px;background:var(--bg3);border:1px solid var(--border);border-radius:8px;color:var(--text2);cursor:pointer;font-size:13px;font-family:'Noto Sans',sans-serif;transition:all .15s;-webkit-tap-highlight-color:transparent;}
+  .nav-btn:hover{background:var(--surface);border-color:var(--accent);color:var(--accent);}
+  .nav-btn:disabled{opacity:.3;cursor:not-allowed;}
+  .loading{display:flex;flex-direction:column;align-items:center;justify-content:center;height:200px;gap:14px;color:var(--text3);font-size:14px;}
+  .spinner{width:32px;height:32px;border:3px solid var(--border);border-top-color:var(--accent);border-radius:50%;animation:spin .8s linear infinite;}
+  @keyframes spin{to{transform:rotate(360deg);}}
+
+  /* FAB */
+  .fab-group{position:fixed;bottom:20px;right:20px;display:none;flex-direction:column;gap:10px;align-items:center;z-index:200;}
+  .fab-group.visible{display:flex;}
+  .fab{width:48px;height:48px;border-radius:50%;cursor:pointer;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 20px rgba(0,0,0,.45);transition:all .15s;-webkit-tap-highlight-color:transparent;font-size:18px;flex-shrink:0;}
+  #copy-btn{background:var(--accent);color:var(--bg);border:none;}
+  #copy-btn:hover{background:var(--accent2);transform:scale(1.08);}
+  #replace-btn{background:var(--bg3);color:var(--text2);border:1px solid var(--border);font-size:16px;}
+  #replace-btn:hover{background:var(--surface);color:var(--accent);border-color:var(--accent);transform:scale(1.08);}
+  #dl-btn{background:var(--bg3);color:var(--accent);border:1px solid var(--accent);font-size:20px;}
+  #dl-btn:hover{background:var(--accent);color:var(--bg);}
+
+  /* TOAST */
+  .toast{position:fixed;bottom:185px;right:20px;background:var(--accent);color:var(--bg);padding:8px 16px;border-radius:8px;font-size:13px;font-weight:600;opacity:0;transform:translateY(10px);transition:all .2s;z-index:800;pointer-events:none;max-width:260px;word-break:break-word;}
+  .toast.show{opacity:1;transform:translateY(0);}
+
+  /* MODAL BASE */
+  .modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.7);backdrop-filter:blur(4px);z-index:500;display:none;align-items:center;justify-content:center;padding:20px;}
+  .modal-overlay.open{display:flex;}
+  .modal{background:var(--bg2);border:1px solid var(--border);border-radius:14px;padding:24px;width:100%;max-width:400px;box-shadow:0 20px 60px rgba(0,0,0,.6);max-height:90vh;overflow-y:auto;}
+  .modal-title{font-family:'Noto Serif',serif;font-size:17px;color:var(--accent);margin-bottom:18px;font-weight:600;}
+  .modal-section{margin-bottom:18px;}
+  .modal-label{font-size:12px;color:var(--text3);text-transform:uppercase;letter-spacing:.06em;margin-bottom:8px;}
+  .modal-option{width:100%;padding:11px 14px;background:var(--bg3);border:1px solid var(--border);border-radius:9px;color:var(--text);font-size:14px;cursor:pointer;text-align:left;font-family:'Noto Sans',sans-serif;transition:all .12s;margin-bottom:6px;-webkit-tap-highlight-color:transparent;}
+  .modal-option:hover,.modal-option.selected{background:rgba(201,169,110,.12);border-color:var(--accent);color:var(--accent);}
+  .modal-range{display:flex;gap:10px;align-items:center;}
+  .modal-range input{flex:1;padding:9px 12px;background:var(--bg3);border:1px solid var(--border);border-radius:8px;color:var(--text);font-size:14px;outline:none;font-family:'Noto Sans',sans-serif;min-width:0;}
+  .modal-range input:focus{border-color:var(--accent);}
+  .modal-range span{color:var(--text3);font-size:13px;flex-shrink:0;}
+  .modal-actions{display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap;}
+  .btn-cancel{padding:9px 18px;background:var(--bg3);border:1px solid var(--border);border-radius:8px;color:var(--text2);cursor:pointer;font-size:14px;font-family:'Noto Sans',sans-serif;transition:all .12s;}
+  .btn-cancel:hover{border-color:var(--text2);}
+  .btn-primary{padding:9px 20px;background:var(--accent);border:none;border-radius:8px;color:var(--bg);cursor:pointer;font-size:14px;font-weight:600;font-family:'Noto Sans',sans-serif;transition:all .12s;}
+  .btn-primary:hover{background:var(--accent2);}
+  .btn-secondary{padding:9px 16px;background:var(--bg3);border:1px solid var(--border);border-radius:8px;color:var(--text2);cursor:pointer;font-size:13px;font-family:'Noto Sans',sans-serif;transition:all .12s;}
+  .btn-secondary:hover{border-color:var(--accent);color:var(--accent);}
+
+  /* SIDEBAR OVERLAY */
+  #sidebar-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:40;}
+
+  /* EDIT MODAL */
+  #edit-modal{position:fixed;inset:0;z-index:700;display:none;align-items:center;justify-content:center;padding:20px;background:rgba(0,0,0,.7);backdrop-filter:blur(4px);}
+  #edit-modal.open{display:flex;}
+  .edit-box{background:var(--bg2);border:1px solid var(--border);border-radius:14px;padding:22px;width:100%;max-width:580px;height:80vh;display:flex;flex-direction:column;gap:12px;box-shadow:0 20px 60px rgba(0,0,0,.6);}
+  .edit-modal-title{font-family:'Noto Serif',serif;font-size:16px;color:var(--accent);font-weight:600;flex-shrink:0;}
+  .edit-field-label{font-size:11px;color:var(--text3);text-transform:uppercase;letter-spacing:.06em;margin-bottom:5px;}
+  .edit-input{width:100%;padding:9px 12px;background:var(--bg3);border:1px solid var(--border);border-radius:8px;color:var(--text);font-size:14px;font-family:'Noto Sans',sans-serif;outline:none;transition:border-color .12s;}
+  .edit-input:focus{border-color:var(--accent);}
+  .edit-textarea{width:100%;flex:1;padding:10px 12px;background:var(--bg3);border:1px solid var(--border);border-radius:8px;color:var(--text);font-size:14px;font-family:'Noto Serif',serif;line-height:1.7;outline:none;resize:none;transition:border-color .12s;overflow-y:auto;min-height:0;}
+  .edit-textarea:focus{border-color:var(--accent);}
+  .edit-actions{display:flex;gap:10px;justify-content:flex-end;flex-shrink:0;}
+  .edit-section{display:flex;flex-direction:column;flex:1;overflow:hidden;min-height:0;}
+
+  /* REPLACE MODAL */
+  #replace-modal{position:fixed;inset:0;z-index:700;display:none;align-items:center;justify-content:center;padding:20px;background:rgba(0,0,0,.7);backdrop-filter:blur(4px);}
+  #replace-modal.open{display:flex;}
+  .replace-box{background:var(--bg2);border:1px solid var(--border);border-radius:14px;padding:22px;width:100%;max-width:460px;display:flex;flex-direction:column;gap:14px;box-shadow:0 20px 60px rgba(0,0,0,.6);}
+  .replace-row{display:flex;gap:10px;align-items:center;}
+  .replace-row label{font-size:12px;color:var(--text3);text-transform:uppercase;letter-spacing:.05em;width:46px;flex-shrink:0;text-align:right;}
+  .replace-input{flex:1;padding:9px 12px;background:var(--bg3);border:1px solid var(--border);border-radius:8px;color:var(--text);font-size:14px;font-family:'Noto Serif',serif;outline:none;transition:border-color .12s;}
+  .replace-input:focus{border-color:var(--accent);}
+  .replace-hint{font-size:12px;color:var(--text3);line-height:1.5;padding:8px 10px;background:rgba(201,169,110,.06);border-radius:7px;border:1px solid rgba(201,169,110,.15);}
+  .replace-actions{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;}
+
+  /* BOOK META MODAL */
+  #book-meta-modal{position:fixed;inset:0;z-index:700;display:none;align-items:center;justify-content:center;padding:20px;background:rgba(0,0,0,.7);backdrop-filter:blur(4px);}
+  #book-meta-modal.open{display:flex;}
+  .meta-box{background:var(--bg2);border:1px solid var(--border);border-radius:14px;padding:22px;width:100%;max-width:480px;display:flex;flex-direction:column;gap:14px;box-shadow:0 20px 60px rgba(0,0,0,.6);max-height:90vh;overflow-y:auto;}
+  .meta-cover-row{display:flex;gap:14px;align-items:flex-start;}
+  .meta-cover-side{display:flex;flex-direction:column;gap:8px;align-items:center;}
+  .meta-cover-preview{width:90px;height:124px;border-radius:8px;object-fit:cover;border:1px solid var(--border);cursor:pointer;display:block;background:var(--bg3);}
+  .meta-cover-empty{width:90px;height:124px;border-radius:8px;border:2px dashed var(--border);cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;background:var(--bg3);color:var(--text3);font-size:11px;text-align:center;transition:border-color .12s;}
+  .meta-cover-empty:hover{border-color:var(--accent);color:var(--accent);}
+  .meta-cover-empty span{font-size:24px;}
+  .meta-cover-hint{font-size:11px;color:var(--text3);text-align:center;}
+  .meta-fields{flex:1;display:flex;flex-direction:column;gap:10px;}
+
+  /* NAV */
+  .progress-bar{height:2px;background:var(--border);flex-shrink:0;}
+  .progress-fill{height:100%;background:var(--accent);transition:width .3s;}
+  .chapter-nav-header{padding:8px 14px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--border);flex-shrink:0;gap:8px;}
+  .chapter-pos{font-size:12px;color:var(--text3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .prev-next{display:flex;gap:6px;}
+  .pn-btn{width:30px;height:30px;background:var(--bg3);border:1px solid var(--border);border-radius:6px;color:var(--text2);cursor:pointer;font-size:13px;display:flex;align-items:center;justify-content:center;transition:all .12s;-webkit-tap-highlight-color:transparent;}
+  .pn-btn:hover{border-color:var(--accent);color:var(--accent);}
+  .pn-btn:disabled{opacity:.3;cursor:not-allowed;}
+
+  @media(max-width:640px){
+    :root{--sidebar-w:280px;}
+    #sidebar{z-index:60;}
+    #sidebar-overlay{display:block;opacity:0;pointer-events:none;transition:opacity .25s;}
+    #sidebar-overlay.show{opacity:1;pointer-events:auto;}
+    #main{left:0!important;}
+    .chapter-content{font-size:16px;}
+    .chapter-title{font-size:19px;}
+    #content-area{padding:20px 16px 130px;}
+    .intro-cover{max-width:200px;}
+    .fab{width:44px;height:44px;}
+    .fab-group{bottom:16px;right:16px;gap:8px;}
+    .toast{bottom:175px;right:16px;}
+    .edit-box{height:88vh;padding:16px;}
+  }
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<div class="header">
+  <button class="btn-icon" id="toggle-sidebar" style="display:none" title="Mục lục">☰</button>
+  <div class="header-title" id="header-title">📚 Thư viện</div>
+  <div class="header-author" id="header-author"></div>
+  <button class="btn-icon" id="home-btn" style="display:none" title="Về thư viện">🏠</button>
+  <button class="btn-icon" id="upload-epub-btn" title="Mở EPUB">📖</button>
+  <button class="btn-icon" id="upload-txt-btn" title="Nhập TXT">📄</button>
+</div>
+
+<!-- HOME SCREEN -->
+<div id="home-screen">
+  <div class="home-section-title">Thư viện của bạn</div>
+  <div id="home-search-wrap">
+    <input type="text" id="home-search" placeholder="Tìm tên truyện, tác giả...">
+  </div>
+  <div id="genre-tabs">
+    <button class="genre-tab active" data-genre="all">📚 Tất cả</button>
+    <button class="genre-tab" data-genre="tien-hiep">⚔️ Tiên Hiệp</button>
+    <button class="genre-tab" data-genre="ngon-tinh">💕 Ngôn Tình</button>
+  </div>
+  <div id="home-lib-list"></div>
+</div>
+
+<!-- READER LAYOUT -->
+<div id="reader-layout">
+  <div id="sidebar-overlay"></div>
+  <div id="sidebar">
+    <div class="sidebar-header">
+      <div class="sidebar-book-title" id="sb-title">—</div>
+      <div class="sidebar-book-author" id="sb-author">—</div>
+    </div>
+    <input class="sidebar-search" type="text" id="toc-search" placeholder="Tìm chương...">
+    <div id="missing-chapters"></div>
+    <div class="sidebar-count" id="toc-count"></div>
+    <div id="toc-list"></div>
+    <div id="merge-bar">
+      <div class="merge-info" id="merge-info">Tích các chương cần gộp</div>
+      <div class="merge-hint">Tích theo thứ tự muốn gộp. Tiêu đề các chương bị gộp sẽ tự động bỏ.</div>
+      <div class="merge-actions">
+        <button id="btn-cancel-merge">Hủy</button>
+        <button id="btn-do-merge">✓ Gộp chương</button>
+      </div>
+    </div>
+    <button class="sidebar-add-btn" onclick="openAddChapterModal()">＋ Thêm chương</button>
+    <button class="sidebar-add-btn" id="sidebar-multi-txt-btn" style="color:var(--accent);border-color:rgba(201,169,110,.4)">📄 Nhập nhiều file TXT</button>
+  </div>
+  <div id="main">
+    <div class="progress-bar"><div class="progress-fill" id="progress-fill" style="width:0%"></div></div>
+    <div class="chapter-nav-header">
+      <span class="chapter-pos" id="chapter-pos"></span>
+      <div class="prev-next">
+        <button class="pn-btn" id="prev-btn" disabled>‹</button>
+        <button class="pn-btn" id="next-btn" disabled>›</button>
+      </div>
+    </div>
+    <div id="content-area">
+      <div class="content-inner" id="content-inner">
+        <div class="loading"><div class="spinner"></div><span>Đang tải...</span></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- HIDDEN INPUTS -->
+<input type="file" id="file-input" accept=".epub" style="display:none">
+<input type="file" id="txt-input" accept=".txt,text/plain" style="display:none" multiple>
+<input type="file" id="multi-txt-input" accept=".txt,text/plain" style="display:none" multiple>
+<input type="file" id="cover-input" accept="image/*" style="display:none">
+
+<!-- FABS -->
+<div class="fab-group" id="fab-group">
+  <button id="copy-btn" class="fab" title="Sao chép chương">⎘</button>
+  <button id="replace-btn" class="fab" title="Tìm & thay thế">🔍</button>
+  <button id="dl-btn" class="fab" title="Tải xuống TXT">↓</button>
+</div>
+<div class="toast" id="toast"></div>
+
+<!-- DOWNLOAD MODAL -->
+<div class="modal-overlay" id="dl-modal">
+  <div class="modal">
+    <div class="modal-title">📥 Tải xuống TXT</div>
+    <div class="modal-section">
+      <div class="modal-label">Thư mục lưu file</div>
+      <button class="modal-option" id="dir-pick-btn" onclick="pickDirectory()" style="color:var(--text2)">📁 Chọn thư mục lưu</button>
+    </div>
+    <div class="modal-section">
+      <div class="modal-label">Tên file (để trống = mặc định)</div>
+      <div style="display:flex;align-items:center;gap:8px;">
+        <input class="modal-range" style="display:block;width:100%;padding:9px 12px;background:var(--bg3);border:1px solid var(--border);border-radius:8px;color:var(--text);font-size:13px;outline:none;font-family:'Noto Sans',sans-serif;" id="dl-filename" type="text" placeholder="Tên file tùy chỉnh...">
+        <span style="color:var(--text3);font-size:13px;flex-shrink:0">.txt</span>
+      </div>
+    </div>
+    <div class="modal-section">
+      <div class="modal-label">Chọn kiểu tải</div>
+      <button class="modal-option selected" id="opt-current" onclick="selectDlMode('current')">📄 Chương hiện tại</button>
+      <button class="modal-option" id="opt-range" onclick="selectDlMode('range')">📑 Từ chương ... đến chương ...</button>
+      <button class="modal-option" id="opt-all" onclick="selectDlMode('all')">📚 Tất cả chương</button>
+    </div>
+    <div class="modal-section" id="range-section" style="display:none">
+      <div class="modal-label">Phạm vi chương (tổng: <span id="range-total">0</span> chương)</div>
+      <div class="modal-range">
+        <input type="number" id="range-from" placeholder="Từ" min="1">
+        <span>đến</span>
+        <input type="number" id="range-to" placeholder="Đến" min="1">
+      </div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn-cancel" onclick="closeDlModal()">Hủy</button>
+      <button class="btn-primary" onclick="doDownload()">Tải xuống</button>
+    </div>
+  </div>
+</div>
+
+<!-- EDIT / ADD CHAPTER MODAL -->
+<div id="edit-modal">
+  <div class="edit-box">
+    <div class="edit-modal-title" id="edit-modal-title">✏️ Chỉnh sửa chương</div>
+    <div style="flex-shrink:0">
+      <div class="edit-field-label">Tên chương</div>
+      <input class="edit-input" id="edit-title-input" type="text" placeholder="Ví dụ: Chương 10 — Cuộc gặp gỡ">
+    </div>
+    <div class="edit-section">
+      <div class="edit-field-label">Nội dung (mỗi đoạn cách nhau 1 dòng trống)</div>
+      <textarea class="edit-textarea" id="edit-content-input" placeholder="Nhập nội dung chương..."></textarea>
+    </div>
+    <div class="edit-actions">
+      <button class="btn-cancel" onclick="closeEditModal()">Hủy</button>
+      <button class="btn-primary" onclick="saveEdit()">💾 Lưu</button>
+    </div>
+  </div>
+</div>
+
+<!-- REPLACE MODAL -->
+<div id="replace-modal">
+  <div class="replace-box">
+    <div class="edit-modal-title">🔍 Tìm &amp; Thay thế</div>
+    <div class="replace-row">
+      <label>Tìm</label>
+      <input class="replace-input" id="replace-find" type="text" placeholder="Từ / cụm từ cần tìm...">
+    </div>
+    <div class="replace-row">
+      <label>Thay</label>
+      <input class="replace-input" id="replace-with" type="text" placeholder="Thay bằng (trống = xóa)...">
+    </div>
+    <div class="replace-hint">Phân biệt chữ hoa/thường. Áp dụng cho tên nhân vật, địa danh, dấu câu. Ghi nhớ khi tải TXT.</div>
+    <div class="replace-actions">
+      <button class="btn-cancel" onclick="closeReplaceModal()">Hủy</button>
+      <button class="btn-secondary" onclick="doReplaceCurrent()">✏️ Chương này</button>
+      <button class="btn-primary" onclick="doReplaceAll()">🔄 Tất cả</button>
+    </div>
+  </div>
+</div>
+
+<!-- BOOK META EDIT MODAL -->
+<div id="book-meta-modal">
+  <div class="meta-box">
+    <div class="edit-modal-title">📝 Chỉnh sửa thông tin truyện</div>
+    <div class="meta-cover-row">
+      <div class="meta-cover-side">
+        <div id="meta-cover-wrap" onclick="document.getElementById('cover-input').click()" title="Nhấn để đổi bìa" style="cursor:pointer">
+          <img id="meta-cover-img" class="meta-cover-preview" src="" alt="Bìa" style="display:none">
+          <div id="meta-cover-empty" class="meta-cover-empty"><span>🖼</span>Chọn ảnh bìa</div>
+        </div>
+        <div class="meta-cover-hint">Nhấn để đổi bìa</div>
+      </div>
+      <div class="meta-fields">
+        <div><div class="edit-field-label">Tên truyện</div><input class="edit-input" id="meta-title-input" type="text" placeholder="Tên truyện..."></div>
+        <div><div class="edit-field-label">Tác giả</div><input class="edit-input" id="meta-author-input" type="text" placeholder="Tác giả..."></div>
+      </div>
+    </div>
+    <div>
+      <div class="edit-field-label">Thể loại</div>
+      <div class="genre-selector">
+        <button class="genre-opt" id="meta-genre-tien-hiep" onclick="selectMetaGenre('tien-hiep')">⚔️ Tiên Hiệp</button>
+        <button class="genre-opt" id="meta-genre-ngon-tinh" onclick="selectMetaGenre('ngon-tinh')">💕 Ngôn Tình</button>
+      </div>
+    </div>
+    <div>
+      <div class="edit-field-label">Giới thiệu</div>
+      <textarea class="edit-textarea" id="meta-desc-input" placeholder="Giới thiệu ngắn về truyện..." style="min-height:90px;height:90px;resize:vertical;flex:none"></textarea>
+    </div>
+    <div class="edit-actions">
+      <button class="btn-cancel" onclick="closeBookMetaModal()">Hủy</button>
+      <button class="btn-primary" onclick="saveBookMeta()">💾 Lưu</button>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script>
+// ── STATE ──
+let book = { title:'',author:'',desc:'',genre:'',toc:[],files:{},images:{},currentIdx:0,coverDataUrl:null,bookId:null,edits:{} };
+
+// ── MERGE STATE ──
+let mergeMode=false,mergeSourceIdx=-1,mergeSelected=[];
+
+// ── INDEXEDDB ──
+let libDB=null;
+function openLibDB(){
+  return new Promise((res,rej)=>{
+    const req=indexedDB.open('epub_library',4);
+    req.onupgradeneeded=e=>{const db=e.target.result;if(!db.objectStoreNames.contains('books'))db.createObjectStore('books',{keyPath:'id'});};
+    req.onsuccess=e=>{libDB=e.target.result;res(libDB);};
+    req.onerror=()=>rej(req.error);
+  });
+}
+async function saveBookToLib(){
+  if(!book.bookId)return;
+  const db=libDB||await openLibDB();
+  const tx=db.transaction('books','readwrite');
+  tx.objectStore('books').put({id:book.bookId,title:book.title,author:book.author,desc:book.desc||'',genre:book.genre||'',coverDataUrl:book.coverDataUrl||null,toc:book.toc,files:book.files,images:book.images,lastChapter:book.currentIdx,edits:book.edits||{},savedAt:Date.now()});
+  return new Promise((res,rej)=>{tx.oncomplete=res;tx.onerror=rej;});
+}
+async function loadAllBooks(){
+  const db=libDB||await openLibDB();const tx=db.transaction('books','readonly');
+  return new Promise((res,rej)=>{const req=tx.objectStore('books').getAll();req.onsuccess=()=>res(req.result||[]);req.onerror=()=>rej(req.error);});
+}
+async function deleteBookFromLib(id){
+  const db=libDB||await openLibDB();const tx=db.transaction('books','readwrite');tx.objectStore('books').delete(id);
+  return new Promise((res,rej)=>{tx.oncomplete=res;tx.onerror=rej;});
+}
+async function getBookById(id){
+  const db=libDB||await openLibDB();const tx=db.transaction('books','readonly');
+  return new Promise((res,rej)=>{const req=tx.objectStore('books').get(id);req.onsuccess=()=>res(req.result||null);req.onerror=()=>rej(req.error);});
+}
+function genBookId(title,author){try{return btoa(encodeURIComponent((title||'')+'|'+(author||''))).replace(/=/g,'').substring(0,24);}catch(e){return Math.random().toString(36).substring(2,14);}}
+
+// ── HOME SCREEN ──
+let activeGenreFilter='all';
+
+async function renderHomeLibrary(){
+  const list=document.getElementById('home-lib-list');
+  list.innerHTML='<div style="color:var(--text3);padding:20px;text-align:center;font-size:13px">Đang tải...</div>';
+  let books=[];try{books=await loadAllBooks();}catch(e){}
+  books.sort((a,b)=>b.savedAt-a.savedAt);
+  // Filter by genre
+  const filtered=activeGenreFilter==='all'?books:books.filter(b=>(b.genre||'')=== activeGenreFilter);
+  // Filter by search query
+  const q=(document.getElementById('home-search')?.value||'').trim().toLowerCase();
+  const shown=q?filtered.filter(b=>(b.title||'').toLowerCase().includes(q)||(b.author||'').toLowerCase().includes(q)):filtered;
+  if(!shown.length){
+    const msg=q?`Không tìm thấy truyện "<b>${escapeHtml(q)}</b>".`:activeGenreFilter==='all'?'Chưa có truyện nào.<br>Dùng nút 📖 hoặc 📄 trên đầu để thêm truyện.':`Chưa có truyện thể loại <b>${activeGenreFilter==='tien-hiep'?'Tiên Hiệp':'Ngôn Tình'}</b>.`;
+    list.innerHTML=`<div class="lib-empty"><div class="lib-empty-icon">${q?'🔍':activeGenreFilter==='tien-hiep'?'⚔️':activeGenreFilter==='ngon-tinh'?'💕':'📭'}</div>${msg}</div>`;
+    return;
+  }
+  list.innerHTML=shown.map(b=>{
+    const chTotal=(b.toc||[]).length,chLast=b.lastChapter||0;
+    const progText=chTotal?`Đang đọc: ${chLast+1}/${chTotal}`:'';
+    const coverHtml=b.coverDataUrl?`<img class="book-cover" src="${b.coverDataUrl}" alt="">`:`<div class="book-cover-placeholder">📖</div>`;
+    const genreBadge=b.genre==='tien-hiep'?`<span class="book-genre-badge tien-hiep">⚔️ Tiên Hiệp</span>`:b.genre==='ngon-tinh'?`<span class="book-genre-badge ngon-tinh">💕 Ngôn Tình</span>`:'';
+    return `<div class="book-card" data-id="${b.id}">${coverHtml}<div class="book-info"><div class="book-title">${escapeHtml(b.title||'Không tên')}${genreBadge}</div><div class="book-author">${escapeHtml(b.author||'')}</div>${progText?`<div class="book-progress">${progText}</div>`:''}</div><div class="book-actions"><button class="book-act-btn" title="Chỉnh sửa thông tin" onclick="event.stopPropagation();openBookMetaModal('${b.id}')">✏️</button><button class="book-act-btn del" title="Xóa" onclick="event.stopPropagation();homeDeleteBook('${b.id}')">🗑</button></div></div>`;
+  }).join('');
+  list.querySelectorAll('.book-card').forEach(el=>el.addEventListener('click',()=>homeOpenBook(el.dataset.id)));
+}
+
+// Genre tab click
+document.getElementById('genre-tabs').addEventListener('click',e=>{
+  const tab=e.target.closest('.genre-tab');if(!tab)return;
+  activeGenreFilter=tab.dataset.genre;
+  document.querySelectorAll('.genre-tab').forEach(t=>t.classList.toggle('active',t===tab));
+  renderHomeLibrary();
+});
+
+async function homeDeleteBook(id){
+  if(!confirm('Xóa truyện này khỏi thư viện?'))return;
+  await deleteBookFromLib(id);renderHomeLibrary();showToast('Đã xóa');
+}
+
+async function homeOpenBook(id){
+  const rec=await getBookById(id);if(!rec)return;
+  book.title=rec.title;book.author=rec.author;book.desc=rec.desc||'';book.genre=rec.genre||'';
+  book.toc=rec.toc;book.files=rec.files;book.images=rec.images;
+  book.coverDataUrl=rec.coverDataUrl;book.bookId=rec.id;book.edits=rec.edits||{};book.currentIdx=rec.lastChapter||0;
+  showReader();updateHeader();renderToc();await displayChapter(book.currentIdx);
+}
+
+function showHomeScreen(){
+  document.getElementById('home-screen').style.display='flex';
+  document.getElementById('reader-layout').style.display='none';
+  document.getElementById('fab-group').classList.remove('visible');
+  document.getElementById('toggle-sidebar').style.display='none';
+  document.getElementById('home-btn').style.display='none';
+  document.getElementById('header-title').textContent='📚 Thư viện';
+  document.getElementById('header-author').textContent='';
+  renderHomeLibrary();
+}
+
+// ── BOOK META EDIT ──
+let editingBookId=null,newCoverDataUrl=null,selectedGenre='';
+
+function selectMetaGenre(g){
+  selectedGenre=selectedGenre===g?'':g; // toggle off if same
+  document.getElementById('meta-genre-tien-hiep').classList.toggle('selected',selectedGenre==='tien-hiep');
+  document.getElementById('meta-genre-ngon-tinh').classList.toggle('selected',selectedGenre==='ngon-tinh');
+}
+
+async function openBookMetaModal(id){
+  editingBookId=id;newCoverDataUrl=null;
+  const rec=await getBookById(id);if(!rec)return;
+  document.getElementById('meta-title-input').value=rec.title||'';
+  document.getElementById('meta-author-input').value=rec.author||'';
+  document.getElementById('meta-desc-input').value=rec.desc||'';
+  selectedGenre=rec.genre||'';
+  document.getElementById('meta-genre-tien-hiep').classList.toggle('selected',selectedGenre==='tien-hiep');
+  document.getElementById('meta-genre-ngon-tinh').classList.toggle('selected',selectedGenre==='ngon-tinh');
+  const img=document.getElementById('meta-cover-img');
+  const empty=document.getElementById('meta-cover-empty');
+  if(rec.coverDataUrl){
+    img.src=rec.coverDataUrl;img.style.display='block';empty.style.display='none';
+  }else{
+    img.src='';img.style.display='none';empty.style.display='flex';
+  }
+  document.getElementById('book-meta-modal').classList.add('open');
+}
+function closeBookMetaModal(){document.getElementById('book-meta-modal').classList.remove('open');editingBookId=null;newCoverDataUrl=null;}
+async function saveBookMeta(){
+  if(!editingBookId)return;
+  const rec=await getBookById(editingBookId);if(!rec)return;
+  rec.title=document.getElementById('meta-title-input').value.trim()||rec.title;
+  rec.author=document.getElementById('meta-author-input').value.trim();
+  rec.desc=document.getElementById('meta-desc-input').value;
+  rec.genre=selectedGenre;
+  if(newCoverDataUrl)rec.coverDataUrl=newCoverDataUrl;
+  const db=libDB||await openLibDB();const tx=db.transaction('books','readwrite');tx.objectStore('books').put(rec);
+  await new Promise((res,rej)=>{tx.oncomplete=res;tx.onerror=rej;});
+  if(book.bookId===editingBookId){book.title=rec.title;book.author=rec.author;book.desc=rec.desc;book.genre=rec.genre;if(newCoverDataUrl)book.coverDataUrl=newCoverDataUrl;updateHeader();}
+  closeBookMetaModal();renderHomeLibrary();showToast('✓ Đã lưu thông tin truyện');
+}
+document.getElementById('cover-input').addEventListener('change',e=>{
+  const file=e.target.files[0];if(!file)return;
+  const reader=new FileReader();
+  reader.onload=ev=>{
+    newCoverDataUrl=ev.target.result;
+    const img=document.getElementById('meta-cover-img');
+    const empty=document.getElementById('meta-cover-empty');
+    img.src=newCoverDataUrl;img.style.display='block';empty.style.display='none';
+  };
+  reader.readAsDataURL(file);e.target.value='';
+});
+
+// ── EDIT / ADD CHAPTER ──
+let editingIdx=null,isAddingChapter=false;
+
+function openEditModal(idx){
+  isAddingChapter=false;editingIdx=idx;
+  const item=book.toc[idx];if(!item)return;
+  document.getElementById('edit-modal-title').textContent='✏️ Chỉnh sửa chương';
+  const ed=book.edits[idx];
+  document.getElementById('edit-title-input').value=(ed?.title!==undefined)?ed.title:item.title;
+  document.getElementById('edit-content-input').value=(ed?.content!==undefined)?ed.content:getRawPlainText(idx);
+  document.getElementById('edit-modal').classList.add('open');
+}
+function openAddChapterModal(){
+  isAddingChapter=true;editingIdx=null;
+  document.getElementById('edit-modal-title').textContent='➕ Thêm chương mới';
+  document.getElementById('edit-title-input').value='';document.getElementById('edit-content-input').value='';
+  document.getElementById('edit-modal').classList.add('open');
+  setTimeout(()=>document.getElementById('edit-title-input').focus(),100);
+}
+function closeEditModal(){document.getElementById('edit-modal').classList.remove('open');editingIdx=null;isAddingChapter=false;}
+
+async function saveEdit(){
+  if(isAddingChapter){await addNewChapter();return;}
+  if(editingIdx===null)return;
+  const newTitle=document.getElementById('edit-title-input').value.trim();
+  const newContent=document.getElementById('edit-content-input').value;
+  book.edits[editingIdx]={title:newTitle,content:newContent};
+  if(newTitle&&book.toc[editingIdx])book.toc[editingIdx].title=newTitle;
+  try{await saveBookToLib();}catch(e){}
+  closeEditModal();renderToc(document.getElementById('toc-search').value);
+  if(editingIdx===book.currentIdx)await displayChapter(editingIdx);
+  showToast('✓ Đã lưu chỉnh sửa');
+}
+
+async function addNewChapter(){
+  const newTitle=document.getElementById('edit-title-input').value.trim();
+  const newContent=document.getElementById('edit-content-input').value;
+  if(!newTitle){showToast('⚠ Nhập tên chương');return;}
+  const insertIdx=findInsertPosition(newTitle);
+  const newItem={id:'added_'+Date.now(),title:newTitle,href:'__added__'+Date.now(),spineIdx:insertIdx,isAdded:true};
+  book.toc.splice(insertIdx,0,newItem);
+  for(let i=insertIdx+1;i<book.toc.length;i++)book.toc[i].spineIdx=i;
+  const newEdits={};
+  for(const[k,v]of Object.entries(book.edits)){const ki=parseInt(k);newEdits[ki>=insertIdx?ki+1:ki]=v;}
+  newEdits[insertIdx]={title:newTitle,content:newContent};
+  book.edits=newEdits;
+  if(book.currentIdx>=insertIdx)book.currentIdx++;
+  try{await saveBookToLib();}catch(e){}
+  closeEditModal();renderToc();
+  showToast(`✓ Đã thêm: ${newTitle}`);
+}
+
+function parseChNum(title){
+  const pats=[/(?:chương|ch\.|chapter)\s*(\d+)/i,/(?:quyển|quy[eê]n)\s*(\d+)/i,/(?:phần|ph\.|part|tập)\s*(\d+)/i,/^(\d+)\s*[:\.\-]/,/\b(\d+)\b/];
+  for(const p of pats){const m=title.match(p);if(m)return parseInt(m[1]);}return Infinity;
+}
+function findInsertPosition(newTitle){
+  const newNum=parseChNum(newTitle);if(newNum===Infinity)return book.toc.length;
+  for(let i=0;i<book.toc.length;i++){if(parseChNum(book.toc[i].title)>newNum)return i;}
+  return book.toc.length;
+}
+
+async function deleteChapter(idx){
+  const item=book.toc[idx];if(!item)return;
+  if(!confirm(`Bạn có chắc chắn muốn xóa chương này?\n"${item.title}"\n\nHành động không thể hoàn tác.`))return;
+
+  // Remove from toc
+  book.toc.splice(idx,1);
+  // Re-index spineIdx for items after deletion
+  for(let i=idx;i<book.toc.length;i++)book.toc[i].spineIdx=i;
+
+  // Rebuild edits with shifted keys
+  const newEdits={};
+  for(const[k,v]of Object.entries(book.edits)){
+    const ki=parseInt(k);
+    if(ki===idx)continue; // discard deleted chapter edit
+    newEdits[ki>idx?ki-1:ki]=v;
+  }
+  book.edits=newEdits;
+
+  // Mark deleted chapter as deleted (for download to skip)
+  // Already removed from toc, so download will not include it.
+
+  // Adjust currentIdx
+  if(book.currentIdx>=book.toc.length)book.currentIdx=Math.max(0,book.toc.length-1);
+  else if(book.currentIdx>idx)book.currentIdx--;
+
+  try{await saveBookToLib();}catch(e){}
+  renderToc();
+  if(book.toc.length>0)await displayChapter(book.currentIdx);
+  else document.getElementById('content-inner').innerHTML='<div style="color:var(--text3);padding:20px;text-align:center">Không còn chương nào.</div>';
+  showToast('✓ Đã xóa chương');
+}
+
+function getRawPlainText(idx){
+  const ed=book.edits[idx];if(ed&&ed.content!==undefined)return ed.content;
+  const item=book.toc[idx];if(!item||item.isAdded)return '';
+  const content=book.files[item.href];if(!content)return '';
+  const parser=new DOMParser();const doc=parser.parseFromString(content,'text/html');const body=doc.querySelector('body');if(!body)return '';
+  const paras=Array.from(body.querySelectorAll('p')).map(p=>p.textContent.trim()).filter(Boolean);
+  return paras.length?paras.join('\n\n'):body.textContent.trim();
+}
+
+// ── REPLACE ──
+function openReplaceModal(){document.getElementById('replace-find').value='';document.getElementById('replace-with').value='';document.getElementById('replace-modal').classList.add('open');setTimeout(()=>document.getElementById('replace-find').focus(),120);}
+function closeReplaceModal(){document.getElementById('replace-modal').classList.remove('open');}
+function safeRegex(find){if(!find)return null;try{return new RegExp(find.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),'g');}catch(e){return null;}}
+
+async function doReplaceCurrent(){
+  const find=document.getElementById('replace-find').value,withVal=document.getElementById('replace-with').value;
+  if(!find){showToast('⚠ Nhập từ cần tìm');return;}
+  if(!confirm(`Thay thế "${find}" → "${withVal}" trong chương này?\n(Không thể hoàn tác)`))return;
+  const re=safeRegex(find);if(!re){showToast('⚠ Không hợp lệ');return;}
+  const idx=book.currentIdx;
+  const oldText=getRawPlainText(idx),oldTitle=(book.edits[idx]?.title)||book.toc[idx]?.title||'';
+  re.lastIndex=0;const newText=oldText.replace(re,withVal);re.lastIndex=0;const newTitle=oldTitle.replace(re,withVal);
+  book.edits[idx]={title:newTitle,content:newText};if(newTitle&&book.toc[idx])book.toc[idx].title=newTitle;
+  closeReplaceModal();try{await saveBookToLib();}catch(e){}renderToc(document.getElementById('toc-search').value);await displayChapter(idx);
+  showToast('✓ Đã thay thế trong chương này');
+}
+
+async function doReplaceAll(){
+  const find=document.getElementById('replace-find').value,withVal=document.getElementById('replace-with').value;
+  if(!find){showToast('⚠ Nhập từ cần tìm');return;}
+  if(!confirm(`Thay thế "${find}" → "${withVal}" trong TẤT CẢ chương?\n(Không thể hoàn tác)`))return;
+  const re=safeRegex(find);if(!re){showToast('⚠ Không hợp lệ');return;}
+  let changed=0;
+  book.toc.forEach((item,idx)=>{
+    const oldText=getRawPlainText(idx),oldTitle=(book.edits[idx]?.title)||item.title||'';
+    re.lastIndex=0;const newText=oldText.replace(re,withVal);re.lastIndex=0;const newTitle=oldTitle.replace(re,withVal);
+    if(newText!==oldText||newTitle!==oldTitle){book.edits[idx]={title:newTitle,content:newText};if(newTitle)item.title=newTitle;changed++;}
+  });
+  closeReplaceModal();try{await saveBookToLib();}catch(e){}renderToc(document.getElementById('toc-search').value);await displayChapter(book.currentIdx);
+  showToast(`✓ Đã thay thế trong ${changed} chương`);
+}
+
+// ── MERGE CHAPTERS ──
+function enterMergeMode(sourceIdx){
+  mergeMode=true;mergeSourceIdx=sourceIdx;mergeSelected=[];
+  document.getElementById('merge-bar').classList.add('visible');
+  updateMergeBar();renderToc(document.getElementById('toc-search').value);
+  setTimeout(()=>{const el=document.querySelector('.toc-item-wrap.merge-source .toc-item');if(el)el.scrollIntoView({block:'center',behavior:'smooth'});},60);
+}
+function exitMergeMode(){
+  mergeMode=false;mergeSourceIdx=-1;mergeSelected=[];
+  document.getElementById('merge-bar').classList.remove('visible');
+  renderToc(document.getElementById('toc-search').value);
+}
+function updateMergeBar(){
+  const info=document.getElementById('merge-info');
+  const srcTitle=book.toc[mergeSourceIdx]?`"${book.toc[mergeSourceIdx].title}"`:'' ;
+  info.textContent=mergeSelected.length===0?`Tích các chương cần gộp vào ${srcTitle}`:`Gộp ${mergeSelected.length} chương vào ${srcTitle}`;
+}
+document.getElementById('btn-cancel-merge').addEventListener('click',exitMergeMode);
+document.getElementById('btn-do-merge').addEventListener('click',async()=>{
+  if(mergeSelected.length===0){showToast('⚠ Chưa chọn chương nào');return;}
+  const src=book.toc[mergeSourceIdx];if(!src)return;
+  let combined=getRawPlainText(mergeSourceIdx);
+  const srcTitle=(book.edits[mergeSourceIdx]?.title)||src.title;
+  for(const idx of mergeSelected){
+    let c=getRawPlainText(idx);
+    const titleToStrip=((book.edits[idx]?.title)||book.toc[idx]?.title||'').trim();
+    if(titleToStrip&&c.trimStart().startsWith(titleToStrip))c=c.trimStart().slice(titleToStrip.length).replace(/^[\s\r\n:.\-–—]+/,'');
+    combined+='\n\n'+c;
+  }
+  book.edits[mergeSourceIdx]={title:srcTitle,content:combined.trim()};
+  // Remove merged (descending)
+  const toRemove=[...mergeSelected].sort((a,b)=>b-a);
+  for(const idx of toRemove){book.toc.splice(idx,1);for(let i=idx;i<book.toc.length;i++)book.toc[i].spineIdx=i;const ne={};for(const[k,v]of Object.entries(book.edits)){const ki=parseInt(k);if(ki===idx)continue;ne[ki>idx?ki-1:ki]=v;}book.edits=ne;}
+  // Adjust mergeSourceIdx after removals
+  let adj=mergeSourceIdx;for(const idx of toRemove){if(idx<adj)adj--;}
+  if(book.currentIdx>=book.toc.length)book.currentIdx=Math.max(0,book.toc.length-1);
+  else{let ca=book.currentIdx;for(const idx of toRemove){if(idx<ca)ca--;}book.currentIdx=ca;}
+  const cnt=mergeSelected.length;
+  try{await saveBookToLib();}catch(e){}
+  exitMergeMode();renderToc();if(book.toc.length)await displayChapter(book.currentIdx);
+  showToast(`✓ Đã gộp ${cnt+1} chương`);
+});
+
+// ── MULTI-TXT LOADER (append to current book) ──
+// Helper: extract chapter number from title for sorting
+function getChapterNum(title){
+  const m=(title||'').trim().match(/^(?:chương|chapter|quyển|qu[yê]ển|phần|hồi|tập|c[hn]?|q[n]?|ep|vol)\.?\s*(\d+)/i);
+  return m?parseInt(m[1],10):null;
+}
+
+async function loadMultipleTxt(files){
+  if(!files||!files.length)return;
+  if(!book.toc.length){showToast('⚠ Chưa mở truyện nào. Dùng nút 📄 trên đầu để nhập TXT.');return;}
+  showToast(`⏳ Đang xử lý ${files.length} file...`);
+  let totalAdded=0;
+  // Collect all new chapters first
+  const newChapters=[];
+  for(const file of files){
+    const text=await file.text();
+    const chapters=parseTxtChapters(text);
+    newChapters.push(...chapters);
+    totalAdded+=chapters.length;
+  }
+  // Insert each new chapter into the correct sorted position
+  for(const ch of newChapters){
+    const newNum=getChapterNum(ch.title);
+    // Find insert position: after last chapter whose number <= newNum
+    let insertPos=book.toc.length; // default: append at end
+    if(newNum!==null){
+      insertPos=0;
+      for(let i=0;i<book.toc.length;i++){
+        const existNum=getChapterNum(book.toc[i].title);
+        if(existNum!==null&&existNum<=newNum)insertPos=i+1;
+        else if(existNum!==null&&existNum>newNum)break;
+      }
+    }
+    // Insert into toc at insertPos
+    const newItem={id:'multi_'+Date.now()+'_'+Math.random().toString(36).slice(2),title:ch.title,href:'__multi__'+Date.now(),spineIdx:insertPos,isAdded:true};
+    book.toc.splice(insertPos,0,newItem);
+    // Rebuild edits with shifted keys
+    const ne={};
+    for(const[k,v]of Object.entries(book.edits)){
+      const ki=parseInt(k);
+      ne[ki>=insertPos?ki+1:ki]=v;
+    }
+    ne[insertPos]={title:ch.title,content:ch.content};
+    book.edits=ne;
+    // Re-index spineIdx for all items
+    book.toc.forEach((t,i)=>t.spineIdx=i);
+    // Adjust currentIdx if needed
+    if(book.currentIdx>=insertPos)book.currentIdx++;
+  }
+  try{await saveBookToLib();}catch(e){}
+  renderToc();showToast(`✓ Đã thêm ${totalAdded} chương từ ${files.length} file`);
+}
+
+// ── INIT EVENTS ──
+document.getElementById('file-input').addEventListener('change',e=>{const f=e.target.files[0];if(f)loadEpub(f);e.target.value='';});
+document.getElementById('txt-input').addEventListener('change',e=>{
+  const files=Array.from(e.target.files);
+  if(!files.length)return;
+  if(files.length===1)loadTxt(files[0]);
+  else loadMultipleTxt(files);
+  e.target.value='';
+});
+document.getElementById('multi-txt-input').addEventListener('change',e=>{
+  const files=Array.from(e.target.files);
+  if(files.length)loadMultipleTxt(files);
+  e.target.value='';
+});
+document.getElementById('sidebar-multi-txt-btn').addEventListener('click',()=>document.getElementById('multi-txt-input').click());
+document.getElementById('upload-epub-btn').addEventListener('click',()=>document.getElementById('file-input').click());
+document.getElementById('upload-txt-btn').addEventListener('click',()=>document.getElementById('txt-input').click());
+document.getElementById('home-btn').addEventListener('click',showHomeScreen);
+document.getElementById('toggle-sidebar').addEventListener('click',toggleSidebar);
+document.getElementById('sidebar-overlay').addEventListener('click',hideSidebar);
+document.getElementById('prev-btn').addEventListener('click',()=>navigate(-1));
+document.getElementById('next-btn').addEventListener('click',()=>navigate(1));
+document.getElementById('toc-search').addEventListener('input',filterToc);
+document.getElementById('copy-btn').addEventListener('click',copyChapter);
+document.getElementById('replace-btn').addEventListener('click',openReplaceModal);
+document.getElementById('dl-btn').addEventListener('click',openDlModal);
+
+// ── TXT LOADER ──
+async function loadTxt(file){
+  showToast('⏳ Đang xử lý TXT...');
+  const text=await file.text();
+  book.files={};book.images={};book.edits={};book.coverDataUrl=null;
+  book.title=file.name.replace(/\.txt$/i,'').trim();book.author='';book.desc='';
+  book.bookId=genBookId(book.title,book.author);
+  const chapters=parseTxtChapters(text);
+  book.toc=chapters.map((ch,i)=>({id:'txt_'+i,title:ch.title,href:'__txt__'+i,spineIdx:i,isAdded:true}));
+  chapters.forEach((ch,i)=>{book.edits[i]={title:ch.title,content:ch.content};});
+  try{await openLibDB();const ex=await getBookById(book.bookId);book.currentIdx=ex?(ex.lastChapter||0):0;}catch(e){book.currentIdx=0;}
+  try{await saveBookToLib();}catch(e){}
+  showReader();updateHeader();renderToc();await displayChapter(book.currentIdx);
+  showToast(`✓ Đã nhập ${book.toc.length} chương từ TXT`);
+}
+
+function parseTxtChapters(text){
+  const normalized=text.replace(/\r\n/g,'\n').replace(/\r/g,'\n');
+
+  // ── Ưu tiên: marker chuẩn ===CHAPTER=== (file xuất từ chính app này) ──
+  if(normalized.includes('===CHAPTER===')){
+    const blocks=normalized.split(/\n*===CHAPTER===\n*/);
+    const chapters=[];
+    const headReInner=/^(chương|chapter|ch\.|quyển|quy[eê]n|hồi|phần|ph\.|part|tập|tap|book|volume|arc|episode)\s*\.?\s*\d+/i;
+    const isTitleOnlyInner=(t)=>{
+      if(/^(chương|chapter)\s*\d+\s*\(\d+\)/i.test(t)){
+        const after=t.replace(/^(chương|chapter)\.?\s*\d+[\s\d\(\)]*[:\-–—]?\s*/i,'').trim();
+        if(after.length>60)return false;
+      }
+      const after=t.replace(/^(chương|chapter|ch\.|quyển|quy[eê]n|hồi|phần|ph\.|part|tập|tap|book|volume|arc|episode)\.?\s*\d+[\s\d\(\)]*[:\-–—]?\s*/i,'').trim();
+      if(/[\.!\?][,\s]+[a-záàảãạăắặằẳẵâấầẩẫậđéèẻẽẹêếềểễệíìỉĩịóòỏõọôốồổỗộơớờởỡợúùủũụưứừửữựýỳỷỹỵ]/.test(after))return false;
+      if(after.length>120&&/[,\.]\s/.test(after))return false;
+      return true;
+    };
+    for(const block of blocks){
+      const trimmed=block.trim();if(!trimmed)continue;
+      const nlIdx=trimmed.indexOf('\n');
+      if(nlIdx===-1){chapters.push({title:trimmed,content:''});continue;}
+      const firstTitle=trimmed.slice(0,nlIdx).trim();
+      const rest=trimmed.slice(nlIdx+1);
+      // Kiểm tra trong phần nội dung còn có tiêu đề chương không (file ghép từ nhiều nguồn)
+      const restLines=rest.split('\n');
+      let curT=firstTitle,curL=[];
+      const flushInner=()=>{
+        const c=curL.join('\n').replace(/\n{3,}/g,'\n\n').trim();
+        if(curT)chapters.push({title:curT,content:c});
+        curL=[];
+      };
+      for(const ln of restLines){
+        const t=ln.trim();
+        if(headReInner.test(t)&&t.length<300&&isTitleOnlyInner(t)){flushInner();curT=t;}
+        else curL.push(ln);
+      }
+      flushInner();
+    }
+    if(chapters.length)return chapters;
+  }
+
+  // ── Fallback: regex nhận diện tiêu đề (file TXT bên ngoài) ──
+  const lines=normalized.split('\n');
+  const headRe=/^(chương|chapter|ch\.|quyển|quy[eê]n|hồi|phần|ph\.|part|tập|tap|book|volume|arc|episode)\s*\.?\s*\d+/i;
+  const shortRe=/^(?:c[hn]?|q[n]?|ep|vol)\.?\s*\d+(?:[:\s\-–—]|$)/i;
+  const numRe=/^\d+\s*[:\.\-\)]/;
+  const listLineRe=/^\d+[\.\)]\s*.{1,60}[–—:].{3,}/;
+  // Chỉ loại dòng khi có DẤU HIỆU CÂU VĂN rõ ràng lẫn vào sau tên chương:
+  // 1. Có dấu kết câu (. ! ?) rồi tiếp tục bằng chữ thường
+  // 2. Dòng rất dài (>120) và có dấu phẩy/chấm phân cách
+  // 3. Có số phụ dạng (N) sau số chương → dấu hiệu file ghép lỗi format, nội dung dài
+  const isTitleOnly=(t)=>{
+    // Pattern đặc trưng của file ghép lỗi: Chương N (M): TênChương NộiDung...
+    if(/^(chương|chapter)\s*\d+\s*\(\d+\)/i.test(t)){
+      const afterHead=t.replace(/^(chương|chapter)\.?\s*\d+[\s\d\(\)]*[:\-–—]?\s*/i,'').trim();
+      if(afterHead.length>60)return false;
+    }
+    const afterHead=t.replace(/^(chương|chapter|ch\.|quyển|quy[eê]n|hồi|phần|ph\.|part|tập|tap|book|volume|arc|episode)\.?\s*\d+[\s\d\(\)]*[:\-–—]?\s*/i,'').trim();
+    if(/[\.!\?][,\s]+[a-záàảãạăắặằẳẵâấầẩẫậđéèẻẽẹêếềểễệíìỉĩịóòỏõọôốồổỗộơớờởỡợúùủũụưứừửữựýỳỷỹỵ]/.test(afterHead))return false;
+    if(afterHead.length>120&&/[,\.]\s/.test(afterHead))return false;
+    return true;
+  };
+  // Kiểm tra trước: file có dùng headRe/shortRe không?
+  // Nếu có → numRe bị tắt (tránh nhận nhầm danh sách đánh số trong nội dung)
+  // Nếu không có → numRe bật (file chỉ dùng số thuần để đánh chương)
+  const hasNamedHeadings=lines.some(l=>{const t=l.trim();return(headRe.test(t)||shortRe.test(t))&&t.length<300;});
+  const chapters=[];let curTitle='',curLines=[];
+  const flush=()=>{
+    if(curTitle||curLines.length){
+      const content=curLines.join('\n').replace(/\n{3,}/g,'\n\n').trim();
+      if(content||curTitle)chapters.push({title:curTitle||`Chương ${chapters.length+1}`,content});
+    }curLines=[];
+  };
+  for(const line of lines){
+    const t=line.trim();
+    const isNumHeading=!hasNamedHeadings&&numRe.test(t)&&!listLineRe.test(t);
+    const isChapterHead=(headRe.test(t)||shortRe.test(t)||isNumHeading)&&t.length<300;
+    if(isChapterHead&&isTitleOnly(t)){flush();curTitle=t;}
+    else curLines.push(line);
+  }
+  flush();
+  if(!chapters.length)chapters.push({title:'Toàn bộ nội dung',content:normalized.trim()});
+  return chapters;
+}
+
+// ── EPUB LOADER ──
+async function loadEpub(file){
+  showToast('⏳ Đang đọc EPUB...');
+  try{
+    const zip=await JSZip.loadAsync(file);book.files={};book.images={};book.edits={};book.coverDataUrl=null;
+    const promises=[];
+    zip.forEach((path,entry)=>{
+      if(!entry.dir){
+        const ext=path.split('.').pop().toLowerCase();
+        if(['xhtml','html','htm','xml','opf','ncx'].includes(ext))promises.push(entry.async('text').then(t=>{book.files[path]=t;}));
+        else if(['png','jpg','jpeg','gif','webp','svg'].includes(ext)){const mime=ext==='jpg'?'jpeg':ext==='svg'?'svg+xml':ext;promises.push(entry.async('base64').then(b=>{book.images[path]=`data:image/${mime};base64,${b}`;}));}
+      }
+    });
+    await Promise.all(promises);
+    const container=book.files['META-INF/container.xml'];
+    const opfPath=container.match(/full-path="([^"]+)"/)?.[1];
+    if(!opfPath)throw new Error('Không tìm thấy OPF');
+    const opfDir=opfPath.substring(0,opfPath.lastIndexOf('/')+1);const opf=book.files[opfPath];
+    book.title=opf.match(/<dc:title[^>]*>([^<]+)<\/dc:title>/)?.[1]||file.name.replace('.epub','');
+    book.author=opf.match(/<dc:creator[^>]*>([^<]+)<\/dc:creator>/)?.[1]||'';
+    book.desc='';book.bookId=genBookId(book.title,book.author);
+    const manifest={};const itemRe=/<item[^>]+id="([^"]+)"[^>]+href="([^"]+)"[^>]*>/g;let m;
+    while((m=itemRe.exec(opf))!==null)manifest[m[1]]=m[2];
+    const covId=opf.match(/properties="cover-image"[^>]+id="([^"]+)"/)?.[1]||opf.match(/id="([^"]*cover[^"]*)"[^>]+media-type="image/i)?.[1];
+    if(covId&&manifest[covId]){const cp=opfDir+manifest[covId];book.coverDataUrl=book.images[cp]||book.images[Object.keys(book.images).find(k=>k.includes(manifest[covId]))]||null;}
+    if(!book.coverDataUrl){const ck=Object.keys(book.images).find(k=>/cover/i.test(k));if(ck)book.coverDataUrl=book.images[ck];}
+    const spine=[];const spineRe=/<itemref[^>]+idref="([^"]+)"[^>]*>/g;
+    while((m=spineRe.exec(opf))!==null){const href=manifest[m[1]];if(href)spine.push({id:m[1],href:opfDir+href});}
+    const titles={};
+    const navKey=Object.keys(book.files).find(k=>k.includes('nav.xhtml'));
+    if(navKey){const nav=book.files[navKey];const liRe=/<li[^>]*>[\s\S]*?<a[^>]+href="([^"#]+)[^"]*"[^>]*>([\s\S]*?)<\/a>/g;while((m=liRe.exec(nav))!==null){const href=m[1].trim();const title=m[2].replace(/<[^>]+>/g,'').trim();titles[opfDir+href]=title;titles[href]=title;}}
+    const ncxKey=Object.keys(book.files).find(k=>k.includes('toc.ncx'));
+    if(ncxKey){const ncx=book.files[ncxKey];const npRe=/<navPoint[\s\S]*?<text>([\s\S]*?)<\/text>[\s\S]*?<content[\s\S]+?src="([^"#]+)/g;while((m=npRe.exec(ncx))!==null){const href=opfDir+m[2].trim();if(!titles[href])titles[href]=m[1].trim();}}
+    book.toc=[];
+    spine.forEach((item,i)=>{const title=titles[item.href]||Object.entries(titles).find(([k])=>item.href.endsWith(k))?.[1]||extractTitleFromFile(item.href)||`Mục ${i+1}`;book.toc.push({id:item.id,title,href:item.href,spineIdx:i});});
+    try{
+      await openLibDB();const ex=await getBookById(book.bookId);
+      if(ex){
+        book.edits=ex.edits||{};book.desc=ex.desc||'';
+        if(ex.coverDataUrl)book.coverDataUrl=ex.coverDataUrl;
+        // Restore user-added chapters
+        if(ex.toc){ex.toc.filter(t=>t.isAdded).forEach(added=>{if(!book.toc.find(t=>t.id===added.id)){const pos=Math.min(added.spineIdx,book.toc.length);book.toc.splice(pos,0,added);for(let i=pos+1;i<book.toc.length;i++)book.toc[i].spineIdx=i;}});}
+        Object.entries(book.edits).forEach(([idx,ed])=>{if(book.toc[idx]&&ed.title)book.toc[idx].title=ed.title;});
+        book.currentIdx=ex.lastChapter||0;
+      }else book.currentIdx=0;
+    }catch(e){book.currentIdx=0;}
+    try{await saveBookToLib();}catch(e){}
+    showReader();updateHeader();renderToc();await displayChapter(book.currentIdx);
+  }catch(err){showToast('⚠ Lỗi: '+err.message);console.error(err);}
+}
+function extractTitleFromFile(href){
+  const key=Object.keys(book.files).find(k=>k===href||href.endsWith(k.split('/').pop()));if(!key)return null;
+  const m=book.files[key].match(/<title[^>]*>([^<]+)<\/title>/i);return m?m[1].trim():null;
+}
+
+// ── RENDER ──
+function updateHeader(){
+  document.getElementById('header-title').textContent=book.title;document.getElementById('header-author').textContent=book.author;
+  document.getElementById('sb-title').textContent=book.title;document.getElementById('sb-author').textContent=book.author;
+}
+function renderToc(filter=''){
+  const list=document.getElementById('toc-list'),count=document.getElementById('toc-count'),lower=filter.toLowerCase();
+  const items=book.toc.filter(t=>!filter||t.title.toLowerCase().includes(lower));
+  count.textContent=filter?`${items.length} / ${book.toc.length} mục`:`${book.toc.length} mục`;
+
+  // ── Detect missing chapters ──
+  const missingEl=document.getElementById('missing-chapters');
+  (function(){
+    const numRe=/^(?:chương|chapter|quyển|qu[yê]ển|phần|hồi|tập|c|q|ch|ep|vol)\.?\s*(\d+)/i;
+    const nums=[];
+    book.toc.forEach(t=>{
+      const m=(t.title||'').trim().match(numRe);
+      if(m)nums.push(parseInt(m[1],10));
+    });
+
+    // Check for chapters whose content looks like raw HTML
+    const htmlTagRe=/\b(html|body|head|div|span|script|style|href|charset|doctype|<html|<body|<head|<div|<span|<p>|<br)/i;
+    const htmlChapters=[];
+    book.toc.forEach((t,i)=>{
+      const ed=book.edits[i];
+      const content=(ed&&ed.content!==undefined)?ed.content:'';
+      if(content&&htmlTagRe.test(content))htmlChapters.push(t.title||`Chương ${i+1}`);
+    });
+
+    const warnings=[];
+
+    // Missing number warning
+    if(nums.length>=2){
+      const min=Math.min(...nums),max=Math.max(...nums);
+      if(max-min<=500){
+        const set=new Set(nums);
+        const missing=[];
+        for(let i=min;i<=max;i++){if(!set.has(i))missing.push(i);}
+        if(missing.length){
+          const display=missing.slice(0,20).map(n=>`C${n}`).join(', ')+(missing.length>20?` ... (+${missing.length-20})`:'');
+          warnings.push(`<span class="miss-label">⚠ Thiếu:</span>${display}`);
+        }
+      }
+    }
+
+    // HTML content warning
+    if(htmlChapters.length){
+      const names=htmlChapters.slice(0,5).map(s=>s.length>20?s.slice(0,20)+'…':s).join(', ')+(htmlChapters.length>5?` ... (+${htmlChapters.length-5})`:'');
+      warnings.push(`<span class="miss-label">⚠ Chứa HTML:</span>${names}`);
+    }
+
+    if(!warnings.length){missingEl.style.display='none';return;}
+    missingEl.innerHTML=warnings.join('<br>');
+    missingEl.style.display='block';
+  })();
+  list.innerHTML='';
+  items.forEach(item=>{
+    const idx=item.spineIdx;
+    const isActive=idx===book.currentIdx;
+    const isSrc=mergeMode&&idx===mergeSourceIdx;
+    const mergePos=mergeSelected.indexOf(idx);
+    const isSel=mergeMode&&mergePos!==-1;
+    const wrapCls=['toc-item-wrap',mergeMode?'merge-mode':'',isSrc?'merge-source':'',isSel?'merge-selected':''].filter(Boolean).join(' ');
+    const itemCls=isActive?'toc-item active':'toc-item';
+    const hasEdit=book.edits&&(book.edits[idx]!==undefined),mark=hasEdit?' ✎':'';
+    const cbChecked=(isSrc||isSel)?'checked':'';
+    const cbDisabled=isSrc?'disabled':'';
+    const badgeHtml=isSel?`<span class="merge-order-badge" style="display:flex">${mergePos+1}</span>`:`<span class="merge-order-badge"></span>`;
+    const wrap=document.createElement('div');
+    wrap.className=wrapCls;
+    wrap.innerHTML=`<input type="checkbox" class="merge-checkbox" ${cbChecked} ${cbDisabled} data-idx="${idx}"><span class="merge-order-badge"${isSel?' style="display:flex"':''}>${isSel?mergePos+1:''}</span><div class="${itemCls}" data-idx="${idx}" title="${escapeHtml(item.title)}">${escapeHtml(item.title)}${mark}</div><button class="toc-merge-btn" data-idx="${idx}" title="Gộp chương">+</button><button class="toc-edit-btn" data-idx="${idx}" title="Chỉnh sửa">✏️</button><button class="toc-del-btn" data-idx="${idx}" title="Xóa chương">🗑</button>`;
+    list.appendChild(wrap);
+    // Events
+    wrap.querySelector('.toc-item').addEventListener('click',()=>{
+      if(mergeMode){
+        if(idx===mergeSourceIdx)return;
+        const pos=mergeSelected.indexOf(idx);
+        if(pos===-1)mergeSelected.push(idx);else mergeSelected.splice(pos,1);
+        updateMergeBar();renderToc(document.getElementById('toc-search').value);
+      }else{clickToc(idx);}
+    });
+    wrap.querySelector('.merge-checkbox').addEventListener('change',function(){
+      if(idx===mergeSourceIdx){this.checked=true;return;}
+      const pos=mergeSelected.indexOf(idx);
+      if(this.checked){if(pos===-1)mergeSelected.push(idx);}else{if(pos!==-1)mergeSelected.splice(pos,1);}
+      updateMergeBar();renderToc(document.getElementById('toc-search').value);
+    });
+    wrap.querySelector('.toc-merge-btn').addEventListener('click',e=>{e.stopPropagation();enterMergeMode(idx);});
+    wrap.querySelector('.toc-edit-btn').addEventListener('click',e=>{e.stopPropagation();openEditModal(idx);});
+    wrap.querySelector('.toc-del-btn').addEventListener('click',e=>{e.stopPropagation();deleteChapter(idx);});
+  });
+  const active=list.querySelector('.active');if(active)active.scrollIntoView({block:'nearest'});
+}
+function filterToc(){renderToc(document.getElementById('toc-search').value);}
+async function clickToc(idx){await displayChapter(idx);if(window.innerWidth<=640)hideSidebar();}
+
+async function displayChapter(idx){
+  book.currentIdx=idx;const item=book.toc[idx];if(!item)return;
+  showLoading();
+  const ed=book.edits[idx];
+  if(item.isAdded||(ed&&ed.content!==undefined)){
+    document.getElementById('content-inner').innerHTML=renderEditedChapter(idx);
+  }else{
+    const content=book.files[item.href];
+    if(!content){document.getElementById('content-inner').innerHTML=`<div style="color:var(--text3);padding:20px">Không thể đọc nội dung.</div>`;}
+    else document.getElementById('content-inner').innerHTML=renderEpubChapter(content,item,idx);
+  }
+  document.getElementById('content-area').scrollTop=0;
+  updateNavState();renderToc(document.getElementById('toc-search').value);
+  document.getElementById('fab-group').classList.add('visible');
+  if(book.bookId){try{await saveBookToLib();}catch(e){}}
+}
+
+function navHtml(){return `<div class="nav-arrows"><button class="nav-btn" onclick="navigate(-1)" ${book.currentIdx===0?'disabled':''}>← Trước</button><button class="nav-btn" onclick="navigate(1)" ${book.currentIdx===book.toc.length-1?'disabled':''}>Sau →</button></div>`;}
+
+function renderEditedChapter(idx){
+  const ed=book.edits[idx],item=book.toc[idx];
+  const titleText=(ed?.title)||item?.title||'';const contentText=(ed?.content)||'';
+  const paras=contentText.split(/\n\n+/).map(p=>p.trim()).filter(p=>p.length>0).map(p=>`<p>${escapeHtml(p).replace(/\n/g,'<br>')}</p>`).join('');
+  return `<div class="chapter-title" onclick="openEditModal(${idx})" title="Nhấn để chỉnh sửa tiêu đề"><span class="chapter-title-text">${escapeHtml(titleText)}</span><span class="chapter-title-edit">✏️</span></div><div class="chapter-content">${paras||'<p style="color:var(--text3);font-style:italic">Nội dung trống</p>'}</div>${navHtml()}`;
+}
+
+function renderEpubChapter(html,item,idx){
+  const parser=new DOMParser();const doc=parser.parseFromString(html,'text/html');
+  doc.querySelectorAll('img').forEach(img=>{const src=img.getAttribute('src');if(src){const key=resolveImagePath(item.href,src);if(key&&book.images[key]){img.src=book.images[key];img.removeAttribute('width');img.removeAttribute('height');img.style.cssText='max-width:100%;height:auto;border-radius:6px;display:block;margin:10px auto;';}}});
+  const body=doc.querySelector('body');if(!body)return navHtml();
+  const introContainer=body.querySelector('.intro-container');
+  if(introContainer){introContainer.querySelectorAll('img').forEach(img=>{const src=img.getAttribute('src');if(src){const key=resolveImagePath(item.href,src);if(key&&book.images[key])img.src=book.images[key];}img.className='intro-cover';});return `<div class="intro-container">${introContainer.innerHTML}</div>${navHtml()}`;}
+  let titleEl=body.querySelector('h1,h2,h3'),titleText=item.title;
+  if(titleEl){titleText=titleEl.textContent.trim();titleEl.remove();}
+  body.querySelectorAll('script,style,link').forEach(el=>el.remove());
+  const paras=body.querySelectorAll('p');const contentHtml=paras.length>0?Array.from(paras).map(p=>`<p>${p.innerHTML}</p>`).join(''):body.innerHTML;
+  return `<div class="chapter-title" onclick="openEditModal(${idx})" title="Nhấn để chỉnh sửa tiêu đề"><span class="chapter-title-text">${escapeHtml(titleText)}</span><span class="chapter-title-edit">✏️</span></div><div class="chapter-content">${contentHtml}</div>${navHtml()}`;
+}
+
+function resolveImagePath(chapterHref,imgSrc){
+  if(imgSrc.startsWith('data:'))return null;
+  const parts=chapterHref.split('/');parts.pop();const imgParts=imgSrc.split('/');let base=[...parts];
+  for(const p of imgParts){if(p==='..')base.pop();else base.push(p);}
+  const resolved=base.join('/');if(book.images[resolved])return resolved;
+  const fname=imgSrc.split('/').pop();return Object.keys(book.images).find(k=>k.endsWith(fname))||null;
+}
+function escapeHtml(s){if(!s)return '';return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+
+// ── NAVIGATION ──
+function navigate(dir){const next=book.currentIdx+dir;if(next>=0&&next<book.toc.length)displayChapter(next);}
+function updateNavState(){
+  const idx=book.currentIdx,total=book.toc.length;
+  document.getElementById('prev-btn').disabled=idx===0;document.getElementById('next-btn').disabled=idx===total-1;
+  const item=book.toc[idx];
+  document.getElementById('chapter-pos').textContent=item?`${idx+1}/${total} — ${item.title.length>28?item.title.substring(0,28)+'…':item.title}`:'';
+  document.getElementById('progress-fill').style.width=(total>1?(idx/(total-1))*100:0)+'%';
+}
+
+// ── SIDEBAR ──
+let sidebarOpen=true;
+function toggleSidebar(){
+  if(window.innerWidth<=640){if(sidebarOpen)hideSidebar();else showSidebarMobile();}
+  else{sidebarOpen=!sidebarOpen;document.getElementById('sidebar').classList.toggle('hidden',!sidebarOpen);document.getElementById('main').classList.toggle('full',!sidebarOpen);document.getElementById('toggle-sidebar').classList.toggle('active',sidebarOpen);}
+}
+function showSidebarMobile(){sidebarOpen=true;document.getElementById('sidebar').classList.remove('hidden');document.getElementById('sidebar-overlay').classList.add('show');}
+function hideSidebar(){sidebarOpen=false;document.getElementById('sidebar').classList.add('hidden');document.getElementById('sidebar-overlay').classList.remove('show');}
+
+// ── COPY ──
+function copyChapter(){
+  const text=buildTxtForIdx(book.currentIdx);
+  navigator.clipboard.writeText(text).then(()=>showToast('✓ Đã sao chép')).catch(()=>{const ta=document.createElement('textarea');ta.value=text;document.body.appendChild(ta);ta.select();document.execCommand('copy');document.body.removeChild(ta);showToast('✓ Đã sao chép');});
+}
+
+// ── DOWNLOAD ──
+let dlMode='current',dlDirHandle=null;
+
+// Detect if a title is a real chapter (not intro/cover/preface)
+function isRealChapter(title){
+  if(!title)return false;
+  // Matches: Chương N, Chapter N, Quyển N, Phần N, Tập N, C1, CN, ch.N, C.N
+  return /^(chương|ch\.|chapter|quyển|quy[eê]n|phần|ph\.|part|tập|tap|book|volume|c\.?\s*)\s*\d+/i.test(title.trim())
+      || /^c\d+\b/i.test(title.trim()) // C1, C10, CN...
+      || /^\d+\s*[:\.\-]/.test(title.trim()); // 1. / 1: / 1-
+}
+
+// Get only real chapter items (for range download) — excludes intro/cover
+function getChapterItems(){
+  return book.toc.filter((item,idx)=>{
+    const title=(book.edits[idx]?.title)||item.title||'';
+    if(!isRealChapter(title))return false;
+    // Must have content
+    if(book.edits&&book.edits[idx]!==undefined)return true;
+    if(item.isAdded)return true;
+    const content=book.files[item.href];if(!content)return false;
+    return(new DOMParser().parseFromString(content,'text/html').querySelector('body')?.textContent||'').trim().length>5;
+  });
+}
+
+// Get all downloadable items (for "all chapters") — includes non-chapter content too but only if has real text
+function getContentItems(){
+  return book.toc.filter((item,idx)=>{
+    if(book.edits&&book.edits[idx]!==undefined)return true;
+    if(item.isAdded)return true;
+    const content=book.files[item.href];if(!content)return false;
+    return(new DOMParser().parseFromString(content,'text/html').querySelector('body')?.textContent||'').trim().length>5;
+  });
+}
+
+function openDlModal(){
+  document.getElementById('dl-modal').classList.add('open');
+  const item=book.toc[book.currentIdx];
+  const chItems=getChapterItems(),chCount=chItems.length;
+  document.getElementById('opt-current').textContent=`📄 Chương hiện tại${item?' — '+(item.title.length>20?item.title.substring(0,20)+'…':item.title):''}`;
+  document.getElementById('range-total').textContent=chCount;
+  document.getElementById('range-from').value=1;document.getElementById('range-from').max=chCount;
+  document.getElementById('range-to').value=chCount;document.getElementById('range-to').max=chCount;
+  // Set default filename
+  document.getElementById('dl-filename').value='';
+  updateDirBtn();selectDlMode('current');
+}
+function closeDlModal(){document.getElementById('dl-modal').classList.remove('open');}
+function selectDlMode(mode){dlMode=mode;['current','range','all'].forEach(m=>document.getElementById('opt-'+m).classList.toggle('selected',m===mode));document.getElementById('range-section').style.display=mode==='range'?'block':'none';}
+function updateDirBtn(){const btn=document.getElementById('dir-pick-btn');if(!btn)return;if(!('showDirectoryPicker'in window)){btn.style.display='none';return;}btn.textContent=dlDirHandle?`📁 ${dlDirHandle.name}`:'📁 Chọn thư mục lưu';}
+async function pickDirectory(){if(!('showDirectoryPicker'in window))return;try{dlDirHandle=await window.showDirectoryPicker({mode:'readwrite'});updateDirBtn();showToast('✓ Đã chọn: '+dlDirHandle.name);}catch(e){}}
+
+async function doDownload(){
+  const chItems=getChapterItems();const allItems=getContentItems();
+  let tocIdxList=[],defaultFilename='';
+  const customName=(document.getElementById('dl-filename').value||'').trim();
+
+  if(dlMode==='current'){
+    tocIdxList=[book.currentIdx];
+    defaultFilename=sanitize(book.toc[book.currentIdx]?.title||'chuong')+'.txt';
+  }else if(dlMode==='range'){
+    const rawFrom=parseInt(document.getElementById('range-from').value);
+    const rawTo=parseInt(document.getElementById('range-to').value);
+    const total=chItems.length;
+    if(!total){showToast('⚠ Không tìm thấy chương nào');return;}
+    // Clamp: user enters 1-based index into chItems
+    const f2=Math.max(1,Math.min(isNaN(rawFrom)?1:rawFrom,total));
+    const t2=Math.max(f2,Math.min(isNaN(rawTo)?total:rawTo,total));
+    // slice is 0-based, end is EXCLUSIVE → slice(f2-1, t2) gives exactly t2-(f2-1) = t2-f2+1 items ✓
+    tocIdxList=chItems.slice(f2-1,t2).map(it=>book.toc.indexOf(it));
+    defaultFilename=`chương (${f2}-${t2}).txt`;
+  }else{
+    tocIdxList=allItems.map(it=>book.toc.indexOf(it));
+    defaultFilename=sanitize(book.title||'truyen')+'.txt';
+  }
+
+  const filename=customName?(sanitize(customName)+'.txt'):defaultFilename;
+  const text=buildTxt(tocIdxList);
+  if(!text.trim()){showToast('⚠ Không có nội dung');return;}
+
+  if(dlDirHandle){try{const fh=await dlDirHandle.getFileHandle(filename,{create:true});const wr=await fh.createWritable();await wr.write(text);await wr.close();closeDlModal();showToast(`✓ Đã lưu: ${filename}`);return;}catch(e){showToast('Lỗi lưu: '+e.message);}}
+  downloadTxt(text,filename);closeDlModal();showToast('✓ Đang tải xuống...');
+}
+
+function sanitize(name){return String(name).replace(/[\\/:*?"<>|]/g,'_').trim()||'file';}
+function buildTxtForIdx(idx){
+  const item=book.toc[idx];if(!item)return '';
+  const ed=book.edits[idx];const titleText=(ed?.title)||item.title;let bodyText='';
+  if(ed&&ed.content!==undefined)bodyText=ed.content;
+  else if(!item.isAdded){const content=book.files[item.href];if(!content)return titleText;const parser=new DOMParser();const doc=parser.parseFromString(content,'text/html');const body=doc.querySelector('body');if(!body)return titleText;const paras=Array.from(body.querySelectorAll('p')).map(p=>p.textContent.trim()).filter(Boolean);bodyText=paras.length?paras.join('\n\n'):body.textContent.trim();}
+  const cleaned=bodyText.replace(/\r\n/g,'\n').replace(/\n{3,}/g,'\n\n').trim();
+  return cleaned?`${titleText}\n${cleaned}`:titleText;
+}
+function buildTxt(tocIdxList){return tocIdxList.map(buildTxtForIdx).filter(Boolean).join('\n\n');}
+function downloadTxt(text,filename){const blob=new Blob([text],{type:'text/plain;charset=utf-8'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=filename;a.click();URL.revokeObjectURL(url);}
+
+// ── UI ──
+function showReader(){
+  document.getElementById('home-screen').style.display='none';document.getElementById('reader-layout').style.display='flex';
+  document.getElementById('toggle-sidebar').style.display='flex';document.getElementById('home-btn').style.display='flex';
+  if(window.innerWidth<=640)hideSidebar();
+  else{sidebarOpen=true;document.getElementById('sidebar').classList.remove('hidden');document.getElementById('main').classList.remove('full');document.getElementById('toggle-sidebar').classList.add('active');}
+}
+function showLoading(){document.getElementById('content-inner').innerHTML=`<div class="loading"><div class="spinner"></div><span>Đang tải...</span></div>`;}
+function showToast(msg){const t=document.getElementById('toast');t.textContent=msg;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2200);}
+window.addEventListener('resize',()=>{if(window.innerWidth<=640&&sidebarOpen)hideSidebar();});
+document.addEventListener('keydown',e=>{
+  if(e.target.tagName==='INPUT'||e.target.tagName==='TEXTAREA')return;
+  if(e.key==='ArrowRight'||e.key==='ArrowDown')navigate(1);if(e.key==='ArrowLeft'||e.key==='ArrowUp')navigate(-1);
+  if(e.key==='Escape'){closeEditModal();closeReplaceModal();closeDlModal();closeBookMetaModal();}
+});
+
+// ── BOOT ──
+openLibDB().then(()=>renderHomeLibrary()).catch(()=>renderHomeLibrary());
+document.getElementById('home-search').addEventListener('input',()=>renderHomeLibrary());
+</script>
+</body>
+</html>
